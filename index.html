@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Expense Splitter</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg:var(--tg-theme-secondary-bg-color,#f2f2f7);
+  --card:var(--tg-theme-section-bg-color,var(--tg-theme-bg-color,#ffffff));
+  --text:var(--tg-theme-text-color,#111111);
+  --hint:var(--tg-theme-hint-color,#8e8e93);
+  --accent:var(--tg-theme-button-color,#2481cc);
+  --accent-text:var(--tg-theme-button-text-color,#ffffff);
+  --danger:var(--tg-theme-destructive-text-color,#e5484d);
+  --head:var(--tg-theme-section-header-text-color,var(--hint));
+  --sep:rgba(127,127,127,.18);
+  --soft:rgba(127,127,127,.11);
+  --green:#1f9d55;
+  --orange:#d9820b;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Sinhala","Iskoola Pota",sans-serif;padding-bottom:calc(84px + env(safe-area-inset-bottom));-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0}
+input{font:inherit;color:var(--text)}
+input::placeholder{color:var(--hint)}
+
+.top{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:10px;padding:12px 16px 10px}
+.top h1{font-size:21px;margin:0;flex:1;letter-spacing:-.01em}
+.icon-btn{width:36px;height:36px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:16px}
+.busy .icon-btn.refresh span{display:inline-block;animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.bar{position:fixed;top:0;left:0;height:2px;width:0;background:var(--accent);z-index:30;transition:width .3s}
+.busy .bar{width:70%;transition:width 6s cubic-bezier(.1,.7,.2,1)}
+.demo{margin:0 16px 10px;padding:9px 12px;border-radius:10px;background:rgba(217,130,11,.14);color:var(--orange);font-size:13px}
+
+.view{display:none;padding:0 16px}
+.view.on{display:block}
+.label{font-size:12.5px;color:var(--head);text-transform:uppercase;letter-spacing:.04em;margin:20px 4px 7px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.label button{text-transform:none;letter-spacing:0;color:var(--accent);font-weight:600;font-size:13.5px}
+.card{background:var(--card);border-radius:14px;overflow:hidden}
+.empty{padding:22px 16px;text-align:center;color:var(--hint)}
+
+.hero{padding:18px 18px 16px;background:var(--accent);color:var(--accent-text);border-radius:18px}
+.hero small{opacity:.85;font-size:13px}
+.hero .big{font-size:30px;font-weight:750;margin:4px 0 6px;line-height:1.15;letter-spacing:-.01em}
+
+.row{display:flex;align-items:center;gap:12px;padding:11px 14px;width:100%;text-align:left}
+.row+.row{border-top:1px solid var(--sep)}
+.av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;flex:none;font-size:15px}
+.av.lg{width:56px;height:56px;font-size:22px}
+.grow{flex:1;min-width:0}
+.name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{font-size:13px;color:var(--hint)}
+.amt{font-weight:700;text-align:right;white-space:nowrap}
+.amt small{display:block;font-weight:500;font-size:12px;color:var(--hint)}
+.ok{color:var(--green)}
+.muted{opacity:.55}
+.chev{color:var(--hint);font-size:18px}
+
+/* Add */
+.amount-box{background:var(--card);border-radius:18px;padding:14px 16px 12px}
+.amount-input{width:100%;border:0;outline:0;background:none;font-size:36px;font-weight:750;padding:10px 0 2px;letter-spacing:-.01em}
+.seg{display:flex;background:var(--soft);border-radius:10px;padding:3px;gap:3px}
+.seg button{flex:1;padding:7px 6px;border-radius:8px;font-weight:600;font-size:14px;color:var(--hint)}
+.seg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.field{width:100%;border:0;outline:0;background:var(--card);border-radius:12px;padding:13px 14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:8px 14px;border-radius:999px;background:var(--card);font-weight:550;font-size:14.5px}
+.chip.on{background:var(--accent);color:var(--accent-text)}
+.chip.ghost{background:none;border:1.5px dashed var(--sep);color:var(--accent);padding:6.5px 13px}
+.inline{display:flex;gap:8px;margin-top:10px}
+.inline .field{flex:1}
+.mini{padding:0 16px;border-radius:12px;background:var(--card);color:var(--accent);font-weight:650}
+.switch-row{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-top:14px;cursor:pointer}
+.sw{width:46px;height:28px;border-radius:999px;background:var(--sep);position:relative;transition:background .2s;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.sw.on{background:var(--green)}
+.sw.on::after{transform:translateX(18px)}
+.preview{margin:14px 2px 12px;padding:12px 14px;border-radius:12px;background:var(--soft);font-size:14px;min-height:46px}
+.preview b{font-size:17px}
+.btn{display:block;width:100%;padding:14px;border-radius:12px;background:var(--accent);color:var(--accent-text);font-weight:700;font-size:16px;text-align:center}
+.btn:disabled{opacity:.4}
+.btn.alt{background:var(--card);color:var(--accent)}
+.btn.danger{background:var(--card);color:var(--danger)}
+
+/* Person */
+.phead{padding:18px 16px;display:flex;align-items:center;gap:14px}
+.phead .big{font-size:22px;font-weight:750;line-height:1.2}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.grid2 .btn{font-size:14.5px;padding:12px 8px}
+.tick{width:32px;height:32px;border-radius:50%;border:1.5px solid var(--sep);display:grid;place-items:center;font-size:14px;color:var(--hint);flex:none}
+.tick.done{background:var(--green);border-color:var(--green);color:#fff}
+
+/* History */
+.filters{display:flex;gap:6px;margin-top:10px;overflow-x:auto;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.filters .chip{padding:6px 13px;font-size:13.5px;white-space:nowrap}
+.hcard{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:9px}
+.hhead{display:flex;gap:10px;align-items:flex-start}
+.hhead .amt{font-size:15px}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pill{font-size:12.5px;padding:5px 10px;border-radius:999px;font-weight:600}
+.pill.paid{background:rgba(31,157,85,.14);color:var(--green)}
+.pill.part{background:rgba(217,130,11,.15);color:var(--orange)}
+.pill.unpaid{background:var(--soft);color:var(--text)}
+.del{font-size:13px;color:var(--hint);padding:2px 0 2px 8px}
+.more{display:block;margin:6px auto 0;padding:10px 18px;color:var(--accent);font-weight:600}
+.count{font-size:13px;color:var(--hint);margin:12px 4px 0}
+
+/* Tabbar */
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--sep);display:flex;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;color:var(--hint);padding:4px 0;font-weight:550}
+.tab i{font-style:normal;font-size:21px;line-height:1;filter:grayscale(1);opacity:.75}
+.tab.on{color:var(--accent)}
+.tab.on i{filter:none;opacity:1}
+
+/* Sheet + toast */
+.backdrop{position:fixed;inset:0;background:rgba(0,0,0,.42);z-index:20;display:none;align-items:flex-end}
+.backdrop.on{display:flex}
+.sheet{background:var(--bg);width:100%;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));animation:up .22s ease}
+.sheet h3{margin:0 0 12px;font-size:18px}
+.sheet .field{margin:10px 0 14px}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:rgba(20,20,20,.9);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:40;max-width:88%;text-align:center}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.err{background:var(--danger)}
+</style>
+</head>
+<body>
+<div class="bar"></div>
+<header class="top">
+  <h1 id="title">💸 ගණන් හිලව්</h1>
+  <button class="icon-btn refresh" data-act="refresh" aria-label="Refresh"><span>↻</span></button>
+</header>
+<div id="demoNote"></div>
+
+<main>
+  <section class="view on" id="view-home"></section>
+  <section class="view" id="view-person"></section>
+  <section class="view" id="view-add"></section>
+  <section class="view" id="view-history"></section>
+</main>
+
+<nav class="tabbar">
+  <button class="tab on" data-act="tab" data-tab="home"><i>🏠</i>ගණන්</button>
+  <button class="tab" data-act="tab" data-tab="add"><i>➕</i>Add</button>
+  <button class="tab" data-act="tab" data-tab="history"><i>📜</i>ඉතිහාසය</button>
+</nav>
+
+<div class="backdrop" id="backdrop"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ================= CONFIG =================
+// Apps Script Web App URL එක (Deploy → Web app URL). Bot token එක මෙතන කවදාවත් දාන්න එපා!
+const API_URL = 'https://script.google.com/macros/s/AKfycby72i6KLYwysC-GfoKVNNaVi4pKZY8Rz3u4RDzkxMAoZOUm5_nQfQho1JmTAtc3sy5A6Q/exec';
+// ==========================================
+
+const tg = window.Telegram && window.Telegram.WebApp;
+const DEMO = !(tg && tg.initData);
+const FLAG = { KRW: '🇰🇷', LKR: '🇱🇰' };
+const COLORS = ['#e17076', '#7bc862', '#65aadd', '#a695e7', '#ee7aae', '#6ec9cb', '#faa774', '#5b9bd5'];
+
+let D = { friends: [], entries: [], currencies: ['KRW', 'LKR'], defaultCurrency: 'KRW', bank: '' };
+const S = {
+  tab: 'home', person: null, loaded: false, busy: false,
+  add: { amount: '', note: '', cur: null, sel: [], others: [], includeMe: true },
+  hist: { q: '', status: 'all', cur: '', limit: 40, built: false },
+  partial: null
+};
+
+const $ = s => document.querySelector(s);
+
+// ================= HELPERS =================
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function nkey(s) { return String(s || '').trim().replace(/\s+/g, ' ').toLowerCase(); }
+function fmt(n) { return Math.round(n).toLocaleString('en-US'); }
+function money(n, c) { return fmt(n) + ' ' + (c || D.defaultCurrency); }
+function isOpen(e) { return e.name && e.status === 'Unpaid' && Math.round(e.each - e.paid) !== 0; }
+function remaining(e) { return e.each - e.paid; }
+function curOrder(c) { const i = D.currencies.indexOf(c); return i < 0 ? 99 : i; }
+function dueKeys(due) { return Object.keys(due).filter(c => Math.round(due[c]) !== 0).sort((a, b) => curOrder(a) - curOrder(b)); }
+function hasDue(due) { return dueKeys(due).length > 0; }
+function dueText(due, sep) { const k = dueKeys(due); return k.length ? k.map(c => money(due[c], c)).join(sep || ' + ') : money(0); }
+function colorFor(name) { let h = 0; for (const ch of nkey(name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; }
+function initials(name) { const p = String(name).trim().split(/\s+/); return esc((p[0] || '?').charAt(0).toUpperCase() + (p[1] ? p[1].charAt(0).toUpperCase() : '')); }
+function avatar(name, lg) { return `<div class="av${lg ? ' lg' : ''}" style="background:${colorFor(name)}">${initials(name)}</div>`; }
+function validTs(ts) { return ts > 1e12; }
+function dateOf(e) {
+  if (validTs(e.ts)) { const d = new Date(e.ts); return String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0'); }
+  if (/^\d{4}-\d{2}-\d{2}/.test(e.date)) return e.date.slice(5, 10).replace('-', '/');
+  return e.date || '';
+}
+function evalAmount(expr) {
+  const cleaned = String(expr || '').replace(/,/g, '').replace(/[^0-9+\-*/.()]/g, '');
+  if (!cleaned) return NaN;
+  try { const v = Function('"use strict";return (' + cleaned + ')')(); return (typeof v === 'number' && isFinite(v)) ? v : NaN; }
+  catch (e) { return NaN; }
+}
+function haptic(type) { try { tg && tg.HapticFeedback && (type === 'tap' ? tg.HapticFeedback.selectionChanged() : tg.HapticFeedback.notificationOccurred(type)); } catch (e) {} }
+function toast(msg, err) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast on' + (err ? ' err' : '');
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.className = 'toast' + (err ? ' err' : ''); }, err ? 3800 : 2400);
+}
+function confirmBox(msg) {
+  return new Promise(res => {
+    if (tg && tg.isVersionAtLeast && tg.isVersionAtLeast('6.2')) tg.showConfirm(msg, ok => res(ok));
+    else res(window.confirm(msg));
+  });
+}
+
+// ================= DATA =================
+function people() {
+  const map = new Map();
+  D.friends.forEach(f => map.set(nkey(f), { key: nkey(f), name: f, friend: true, due: {}, open: [], all: [] }));
+  D.entries.forEach(e => {
+    const k = nkey(e.name); if (!k) return;
+    if (!map.has(k)) map.set(k, { key: k, name: e.name, friend: false, due: {}, open: [], all: [] });
+    const p = map.get(k); p.all.push(e);
+    if (isOpen(e)) { p.open.push(e); p.due[e.cur] = (p.due[e.cur] || 0) + remaining(e); }
+  });
+  return [...map.values()];
+}
+function batches() {
+  const m = new Map();
+  D.entries.forEach(e => {
+    const k = e.batch || ('r' + e.row);
+    if (!m.has(k)) m.set(k, { key: k, batch: e.batch, row: e.row, note: e.note, total: e.total, each: e.each, cur: e.cur, ts: e.ts, date: e.date, rows: [] });
+    m.get(k).rows.push(e);
+  });
+  return [...m.values()].reverse();
+}
+
+// ================= API =================
+async function api(action, params) {
+  if (S.busy && action !== 'data') return null;
+  setBusy(true);
+  try {
+    let j;
+    if (DEMO) { await new Promise(r => setTimeout(r, 350)); j = mockApi(action, params || {}); }
+    else {
+      const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ api: 1, action, initData: tg.initData }, params || {})) });
+      j = await res.json();
+    }
+    if (!j.ok) throw new Error(j.error || 'Error');
+    if (j.data) { D = j.data; S.loaded = true; saveCache(); }
+    renderAll();
+    if (j.msg) { toast(j.msg); haptic('success'); }
+    return j;
+  } catch (err) {
+    toast('⚠️ ' + (err.message === 'Failed to fetch' ? 'Server එකට connect වෙන්න බැරි වුණා' : err.message), true);
+    haptic('error');
+    return null;
+  } finally { setBusy(false); }
+}
+function setBusy(b) { S.busy = b; document.body.classList.toggle('busy', b); }
+function saveCache() { if (DEMO) return; try { localStorage.setItem('xs_data', JSON.stringify(D)); } catch (e) {} }
+function loadCache() { if (DEMO) return null; try { return JSON.parse(localStorage.getItem('xs_data') || 'null'); } catch (e) { return null; } }
+
+// ================= RENDER =================
+function renderAll() {
+  if (S.tab === 'home') S.person ? renderPerson() : renderHome();
+  if (S.tab === 'add') renderAddDynamic(true);
+  if (S.tab === 'history') renderHistList();
+}
+
+function showView(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'view-' + id));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === S.tab));
+  if (tg && tg.BackButton) S.person && S.tab === 'home' ? tg.BackButton.show() : tg.BackButton.hide();
+}
+
+function switchTab(tab) {
+  if (tab === S.tab && tab === 'home' && S.person) { S.person = null; }
+  S.tab = tab;
+  if (tab === 'home') { S.person ? renderPerson() : renderHome(); showView(S.person ? 'person' : 'home'); }
+  if (tab === 'add') { renderAdd(); showView('add'); }
+  if (tab === 'history') { renderHistory(); showView('history'); }
+  window.scrollTo(0, 0);
+}
+
+function personRow(p) {
+  const settled = !hasDue(p.due);
+  const right = settled
+    ? `<div class="amt ok">✓</div>`
+    : `<div class="amt">${dueText(p.due, '<br>')}<small>${p.open.length} entries</small></div>`;
+  return `<button class="row${settled ? ' muted' : ''}" data-act="person" data-key="${esc(p.key)}">
+    ${avatar(p.name)}
+    <div class="grow"><div class="name">${esc(p.name)}</div><div class="sub">${settled ? 'ගණන් ඉවරයි' : 'ගෙවන්න තියෙනවා'}</div></div>
+    ${right}<span class="chev">›</span></button>`;
+}
+
+function renderHome() {
+  if (!S.loaded) { $('#view-home').innerHTML = `<div class="card empty">⏳ Load වෙනවා...</div>`; return; }
+  const ps = people();
+  const grand = {}; let openCount = 0, owing = 0;
+  ps.forEach(p => { dueKeys(p.due).forEach(c => grand[c] = (grand[c] || 0) + p.due[c]); openCount += p.open.length; if (hasDue(p.due)) owing++; });
+  const friends = ps.filter(p => p.friend).sort((a, b) => hasDue(b.due) - hasDue(a.due));
+  const others = ps.filter(p => !p.friend && hasDue(p.due));
+  let h = `<div class="hero"><small>එන්න තියෙන මුළු ගණන</small>
+    <div class="big">${hasDue(grand) ? dueText(grand, '<br>') : '0 🎉'}</div>
+    <small>${owing} දෙනෙක් · entries ${openCount}</small></div>`;
+  h += `<div class="label">යාළුවෝ <button data-act="addFriend">+ එකතු කරන්න</button></div>
+    <div class="card">${friends.map(personRow).join('') || '<div class="empty">යාළුවෝ නෑ</div>'}</div>`;
+  if (others.length) h += `<div class="label">One-time අය</div><div class="card">${others.map(personRow).join('')}</div>`;
+  $('#view-home').innerHTML = h;
+}
+
+function renderPerson() {
+  const p = people().find(x => x.key === S.person);
+  if (!p) { S.person = null; renderHome(); showView('home'); return; }
+  const paid = p.all.filter(e => !isOpen(e)).slice(-20).reverse();
+  const open = p.open;
+  let h = `<div class="card phead">${avatar(p.name, true)}
+    <div class="grow"><div class="name" style="font-size:17px">${esc(p.name)}</div>
+    <div class="big${hasDue(p.due) ? '' : ' ok'}">${hasDue(p.due) ? dueText(p.due, '<br>') : 'ගණන් ඉවරයි 🎉'}</div></div></div>`;
+  if (open.length) {
+    h += `<div class="grid2">
+      <button class="btn" data-act="payAll">✅ ඔක්කොම ගෙව්වා</button>
+      <button class="btn alt" data-act="partial">💵 කොටසක් ගෙව්වා</button>
+      <button class="btn alt" data-act="sendBill">📨 බිල chat එකට</button>
+      <button class="btn alt" data-act="copyBill">📋 බිල copy</button></div>`;
+    h += `<div class="label">ගෙවන්න තියෙන ඒවා (${open.length})</div><div class="card">` + open.map(e => `
+      <div class="row">
+        <div class="grow"><div class="name">${esc(e.note)}</div>
+        <div class="sub">${esc(dateOf(e))}${e.paid ? ` · ${fmt(e.each)}න් ${fmt(e.paid)} ගෙව්වා` : ''}</div></div>
+        <div class="amt">${money(remaining(e), e.cur)}</div>
+        <button class="tick" data-act="toggle" data-row="${e.row}" data-name="${esc(e.name)}" aria-label="Paid">✓</button>
+      </div>`).join('') + `</div>`;
+  }
+  if (paid.length) {
+    h += `<div class="label">ගෙවපු ඒවා</div><div class="card">` + paid.map(e => `
+      <div class="row">
+        <div class="grow"><div class="name">${esc(e.note)}</div><div class="sub">${esc(dateOf(e))}</div></div>
+        <div class="amt ok">${money(e.each, e.cur)}</div>
+        <button class="tick done" data-act="toggle" data-row="${e.row}" data-name="${esc(e.name)}" aria-label="Unpaid කරන්න">✓</button>
+      </div>`).join('') + `</div>`;
+  }
+  if (!open.length && !paid.length) h += `<div class="card empty" style="margin-top:12px">තාම entries නෑ</div>`;
+  $('#view-person').innerHTML = h;
+}
+
+// ---------- Add ----------
+function renderAdd() {
+  const a = S.add; if (!a.cur || D.currencies.indexOf(a.cur) < 0) a.cur = D.defaultCurrency;
+  $('#view-add').innerHTML = `
+    <div class="amount-box">
+      <div class="seg" id="curSeg"></div>
+      <input id="amt" class="amount-input" inputmode="decimal" placeholder="0" autocomplete="off" value="${esc(a.amount)}">
+      <div class="sub">උදා: 45000 හෝ 12000+8500</div>
+    </div>
+    <input id="note" class="field" style="margin-top:10px" placeholder="📝 විස්තරය (Dinner, Groceries...)" autocomplete="off" value="${esc(a.note)}">
+    <div class="label">කවුද සම්බන්ධ? <button data-act="selAll">ඔක්කොම</button></div>
+    <div class="chips" id="pplChips"></div>
+    <div class="inline"><input id="otherName" class="field" placeholder="👤 වෙන කෙනෙක් (One-time)" autocomplete="off"><button class="mini" data-act="addOther">එකතු</button></div>
+    <div class="card switch-row" data-act="incMe">
+      <div class="grow"><div class="name">මාත් ඇතුළුව බෙදන්න</div><div class="sub">මගේ කොටසත් ගණන් ගන්නවා</div></div>
+      <div class="sw" id="incSw"></div>
+    </div>
+    <div class="preview" id="preview"></div>
+    <button class="btn" id="saveBtn" data-act="save">💾 Save කරන්න</button>`;
+  renderAddDynamic();
+}
+
+function renderAddDynamic(fromData) {
+  const a = S.add;
+  if (!$('#curSeg')) return;
+  if (fromData && D.currencies.indexOf(a.cur) < 0) a.cur = D.defaultCurrency;
+  $('#curSeg').innerHTML = D.currencies.map(c => `<button data-act="cur" data-c="${esc(c)}" class="${a.cur === c ? 'on' : ''}">${FLAG[c] || ''} ${esc(c)}</button>`).join('');
+  const sel = new Set(a.sel.map(nkey));
+  $('#pplChips').innerHTML =
+    D.friends.map(f => `<button class="chip${sel.has(nkey(f)) ? ' on' : ''}" data-act="pick" data-name="${esc(f)}">${sel.has(nkey(f)) ? '✓ ' : ''}${esc(f)}</button>`).join('') +
+    a.others.map(o => `<button class="chip on" data-act="pick" data-name="${esc(o)}">✓ ${esc(o)} ✕</button>`).join('');
+  $('#incSw').classList.toggle('on', a.includeMe);
+  updatePreview();
+}
+
+function updatePreview() {
+  const a = S.add;
+  const amount = evalAmount(a.amount);
+  const n = a.sel.length;
+  const div = a.includeMe ? n + 1 : n;
+  let html;
+  if (!n) html = '<span class="sub">👆 යාළුවන්ව තෝරන්න</span>';
+  else if (isNaN(amount) || amount <= 0) html = `<span class="sub">👥 ${div}න් බෙදෙනවා${a.includeMe ? ' (ඔයාත් ඇතුළුව)' : ''} · ගාණ දාන්න</span>`;
+  else html = `👥 ${div}න් බෙදෙනවා${a.includeMe ? ' (ඔයාත් ඇතුළුව)' : ''}<br>එක්කෙනෙක්ට <b>${money(Math.round(amount / div), a.cur)}</b>` +
+    (/[+\-*/]/.test(a.amount.replace(/^-/, '')) ? ` <span class="sub">· මුළු ${money(amount, a.cur)}</span>` : '');
+  $('#preview').innerHTML = html;
+  $('#saveBtn').disabled = !(n && amount > 0);
+}
+
+function addOther() {
+  const inp = $('#otherName'); const name = inp.value.trim().replace(/\s+/g, ' ');
+  if (!name) return;
+  const a = S.add;
+  const friend = D.friends.find(f => nkey(f) === nkey(name));
+  if (friend) { if (!a.sel.some(s => nkey(s) === nkey(friend))) a.sel.push(friend); }
+  else if (!a.others.some(o => nkey(o) === nkey(name))) { a.others.push(name); a.sel.push(name); }
+  inp.value = ''; haptic('tap'); renderAddDynamic();
+}
+
+// ---------- History ----------
+function renderHistory() {
+  const hs = S.hist;
+  $('#view-history').innerHTML = `
+    <input id="hq" class="field" type="search" placeholder="🔍 නම හෝ විස්තරය හොයන්න" value="${esc(hs.q)}" autocomplete="off">
+    <div class="filters" id="hfilters"></div>
+    <div id="histList"></div>`;
+  renderHistList();
+}
+
+function renderHistList() {
+  const hs = S.hist;
+  if (!$('#histList')) return;
+  const fl = [['all', 'සියල්ල'], ['unpaid', '⏳ ගෙවලා නෑ'], ['paid', '✅ ගෙව්වා']];
+  $('#hfilters').innerHTML = fl.map(([k, t]) => `<button class="chip${hs.status === k ? ' on' : ''}" data-act="hstatus" data-k="${k}">${t}</button>`).join('') +
+    D.currencies.map(c => `<button class="chip${hs.cur === c ? ' on' : ''}" data-act="hcur" data-c="${esc(c)}">${FLAG[c] || ''} ${esc(c)}</button>`).join('');
+  if (!S.loaded) { $('#histList').innerHTML = `<div class="card empty" style="margin-top:12px">⏳ Load වෙනවා...</div>`; return; }
+
+  let list = batches();
+  if (hs.status === 'unpaid') list = list.filter(b => b.rows.some(isOpen));
+  if (hs.status === 'paid') list = list.filter(b => !b.rows.some(isOpen));
+  if (hs.cur) list = list.filter(b => b.cur === hs.cur);
+  const q = nkey(hs.q);
+  if (q) list = list.filter(b => nkey(b.note).includes(q) || b.rows.some(r => nkey(r.name).includes(q)));
+
+  const shown = list.slice(0, hs.limit);
+  let h = `<div class="count">වියදම් ${list.length}ක්</div>`;
+  let lastMonth = null;
+  shown.forEach(b => {
+    const month = validTs(b.ts) ? new Date(b.ts).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'පරණ entries';
+    if (month !== lastMonth) { h += `<div class="label">${esc(month)}</div>`; lastMonth = month; }
+    const people = b.rows.length;
+    h += `<div class="hcard">
+      <div class="hhead">
+        <div class="grow"><div class="name">${esc(b.note)}</div>
+          <div class="sub">${esc(dateOf(b))} · ${people}න් · එක්කෙනෙක්ට ${money(b.each, b.cur)}</div></div>
+        <div class="amt">${money(b.total, b.cur)}</div>
+        <button class="del" data-act="delBatch" data-k="${esc(b.key)}" aria-label="මකන්න">🗑️</button>
+      </div>
+      <div class="pills">${b.rows.map(r => {
+        const open = isOpen(r);
+        const cls = !open ? 'paid' : (r.paid ? 'part' : 'unpaid');
+        const txt = !open ? '✓ ' + esc(r.name) : (r.paid ? `${esc(r.name)} · ${fmt(remaining(r))} ඉතුරු` : esc(r.name));
+        return `<button class="pill ${cls}" data-act="toggle" data-row="${r.row}" data-name="${esc(r.name)}">${txt}</button>`;
+      }).join('')}</div></div>`;
+  });
+  if (!list.length) h += `<div class="card empty">මොකුත් හම්බුණේ නෑ</div>`;
+  if (list.length > shown.length) h += `<button class="more" data-act="more">තව පෙන්නන්න (${list.length - shown.length})</button>`;
+  $('#histList').innerHTML = h;
+}
+
+// ---------- Sheets ----------
+function openSheet(html) { $('#sheet').innerHTML = html; $('#backdrop').classList.add('on'); if (tg && tg.BackButton) tg.BackButton.show(); }
+function closeSheet() { $('#backdrop').classList.remove('on'); S.partial = null; showView(S.tab === 'home' && S.person ? 'person' : S.tab === 'home' ? 'home' : S.tab); }
+function sheetOpen() { return $('#backdrop').classList.contains('on'); }
+
+function openPartial() {
+  const p = people().find(x => x.key === S.person); if (!p) return;
+  const curs = dueKeys(p.due).filter(c => p.due[c] > 0);
+  if (!curs.length) return;
+  S.partial = { name: p.name, cur: curs[0], curs, due: p.due };
+  renderPartial();
+  setTimeout(() => { const i = $('#pamt'); i && i.focus(); }, 250);
+}
+function renderPartial() {
+  const s = S.partial;
+  const prev = $('#pamt') ? $('#pamt').value : '';
+  openSheet(`<h3>💵 ${esc(s.name)} ගෙව්ව ගාණ</h3>
+    ${s.curs.length > 1 ? `<div class="seg">${s.curs.map(c => `<button data-act="pcur" data-c="${esc(c)}" class="${s.cur === c ? 'on' : ''}">${FLAG[c] || ''} ${esc(c)}</button>`).join('')}</div>` : ''}
+    <div class="sub" style="margin-top:10px">ඉතුරු: <b>${money(s.due[s.cur], s.cur)}</b> · පරණම ඒවාගෙන් අඩු වෙනවා</div>
+    <input id="pamt" class="field" inputmode="decimal" placeholder="ගාණ (${esc(s.cur)})" autocomplete="off" value="${esc(prev)}">
+    <button class="btn" data-act="doPartial">✓ ගෙව්වා</button>
+    <button class="btn alt" style="margin-top:8px" data-act="closeSheet">Cancel</button>`);
+}
+
+function openAddFriend() {
+  openSheet(`<h3>👤 අලුත් යාළුවෙක්</h3>
+    <div class="sub">නිතර වියදම් බෙදාගන්න කෙනෙක් list එකට දාන්න</div>
+    <input id="fname" class="field" placeholder="නම" autocomplete="off">
+    <button class="btn" data-act="doAddFriend">එකතු කරන්න</button>
+    <button class="btn alt" style="margin-top:8px" data-act="closeSheet">Cancel</button>`);
+  setTimeout(() => { const i = $('#fname'); i && i.focus(); }, 250);
+}
+
+function billText(p) {
+  const lines = p.open.map((e, i) => `${i + 1}. ${dateOf(e)} ${e.note} — ${money(remaining(e), e.cur)}${e.paid ? ` (${fmt(e.each)}න් ඉතුරු)` : ''}`);
+  return `🧾 ${p.name} - වියදම් විස්තරය\n\n${lines.join('\n')}\n\n━━━━━━━━━━━━━━━\n💰 මුළු එකතුව: ${dueText(p.due)}\n━━━━━━━━━━━━━━━\n\n${D.bank || ''}`.trim();
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; }
+  catch (e) {
+    const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (x) {}
+    ta.remove(); return ok;
+  }
+}
+
+// ================= ACTIONS =================
+const ACT = {
+  refresh: () => api('data'),
+  tab: el => { haptic('tap'); switchTab(el.dataset.tab); },
+  person: el => { haptic('tap'); S.person = el.dataset.key; renderPerson(); showView('person'); window.scrollTo(0, 0); },
+  addFriend: openAddFriend,
+  closeSheet: closeSheet,
+  doAddFriend: async () => { const n = $('#fname').value.trim(); if (!n) return; const r = await api('addFriend', { name: n }); if (r) closeSheet(); },
+
+  // Add
+  cur: el => { S.add.cur = el.dataset.c; haptic('tap'); renderAddDynamic(); },
+  pick: el => {
+    const a = S.add, name = el.dataset.name, k = nkey(name);
+    if (a.sel.some(s => nkey(s) === k)) {
+      a.sel = a.sel.filter(s => nkey(s) !== k);
+      a.others = a.others.filter(o => nkey(o) !== k);
+    } else a.sel.push(name);
+    haptic('tap'); renderAddDynamic();
+  },
+  selAll: () => {
+    const a = S.add; const allOn = D.friends.every(f => a.sel.some(s => nkey(s) === nkey(f)));
+    a.sel = allOn ? a.sel.filter(s => !D.friends.some(f => nkey(f) === nkey(s))) : [...new Set([...a.sel, ...D.friends])];
+    haptic('tap'); renderAddDynamic();
+  },
+  addOther: addOther,
+  incMe: () => { S.add.includeMe = !S.add.includeMe; haptic('tap'); renderAddDynamic(); },
+  save: async () => {
+    const a = S.add;
+    const r = await api('add', { names: a.sel, includeMe: a.includeMe, amount: a.amount, note: a.note, cur: a.cur });
+    if (r) { a.amount = ''; a.note = ''; a.sel = []; a.others = []; renderAdd(); }
+  },
+
+  // Person
+  payAll: async () => {
+    const p = people().find(x => x.key === S.person); if (!p) return;
+    if (await confirmBox(`${p.name} ගේ ${dueText(p.due)} ඔක්කොම ගෙව්වා කියලා mark කරන්නද?`)) api('payAll', { name: p.name });
+  },
+  partial: openPartial,
+  pcur: el => { S.partial.cur = el.dataset.c; renderPartial(); },
+  doPartial: async () => {
+    const s = S.partial; const v = $('#pamt').value; const n = evalAmount(v);
+    if (!(n > 0)) { toast('⚠️ ගාණ දාන්න', true); return; }
+    const r = await api('partial', { name: s.name, cur: s.cur, amount: v });
+    if (r) closeSheet();
+  },
+  sendBill: () => { const p = people().find(x => x.key === S.person); p && api('sendBill', { name: p.name }); },
+  copyBill: async () => { const p = people().find(x => x.key === S.person); if (p && await copyText(billText(p))) { toast('📋 බිල copy කළා'); haptic('success'); } },
+  toggle: async el => {
+    const row = Number(el.dataset.row); const e = D.entries.find(x => x.row === row); if (!e) return;
+    const open = isOpen(e);
+    const msg = open ? `${e.name} - "${e.note}" (${money(remaining(e), e.cur)}) ගෙව්වා කියලා mark කරන්නද?` : `${e.name} - "${e.note}" ආයේ Unpaid කරන්නද?`;
+    if (await confirmBox(msg)) api('toggle', { row, name: e.name });
+  },
+
+  // History
+  hstatus: el => { S.hist.status = el.dataset.k; S.hist.limit = 40; haptic('tap'); renderHistList(); },
+  hcur: el => { S.hist.cur = S.hist.cur === el.dataset.c ? '' : el.dataset.c; S.hist.limit = 40; haptic('tap'); renderHistList(); },
+  more: () => { S.hist.limit += 40; renderHistList(); },
+  delBatch: async el => {
+    const b = batches().find(x => x.key === el.dataset.k); if (!b) return;
+    const ok = await confirmBox(`"${b.note}" (${money(b.total, b.cur)}, ${b.rows.length}න්) සම්පූර්ණයෙන්ම මකන්නද? Sheet එකෙනුත් මැකෙනවා.`);
+    if (ok) api('delete', { batch: b.batch, row: b.row, name: b.rows[0].name });
+  }
+};
+
+document.addEventListener('click', e => {
+  if (e.target.id === 'backdrop') { closeSheet(); return; }
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const fn = ACT[el.dataset.act]; if (fn) fn(el, e);
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'amt') { S.add.amount = e.target.value; updatePreview(); }
+  if (e.target.id === 'note') S.add.note = e.target.value;
+  if (e.target.id === 'hq') { S.hist.q = e.target.value; S.hist.limit = 40; renderHistList(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  if (e.target.id === 'otherName') { e.preventDefault(); addOther(); }
+  if (e.target.id === 'pamt') { e.preventDefault(); ACT.doPartial(); }
+  if (e.target.id === 'fname') { e.preventDefault(); ACT.doAddFriend(); }
+  if (e.target.id === 'note' && !$('#saveBtn').disabled) { e.preventDefault(); e.target.blur(); ACT.save(); }
+});
+
+function back() {
+  if (sheetOpen()) { closeSheet(); return; }
+  if (S.person) { S.person = null; renderHome(); showView('home'); }
+}
+
+// ================= DEMO MODE (browser එකේ open කරාම) =================
+let M = null;
+function mockInit() {
+  const now = Date.now(), day = 86400000;
+  const fr = ['Sithaga Aiya', 'Sameera', 'Udeesha', 'Chinthaka Aiya'];
+  const rows = [];
+  const add = (daysAgo, names, note, total, cur, paidMap) => {
+    const ts = now - daysAgo * day, each = Math.round(total / (names.length + 1));
+    names.forEach(n => { const p = (paidMap || {})[n] || 0; rows.push({ date: '', ts, name: n, note, total, each, paid: p === 'all' ? each : p, status: p === 'all' ? 'Paid' : 'Unpaid', batch: String(ts), cur }); });
+  };
+  add(48, fr, 'House rent share', 1600000, 'KRW', { 'Sithaga Aiya': 'all', 'Sameera': 'all', 'Udeesha': 'all', 'Chinthaka Aiya': 'all' });
+  add(30, ['Sameera', 'Udeesha'], 'Lotte Mart groceries', 87000, 'KRW', { 'Sameera': 'all' });
+  add(21, fr, 'Electricity + gas', 132500, 'KRW', { 'Udeesha': 'all' });
+  add(12, ['Chinthaka Aiya', 'Kasun'], 'Chicken & beer', 64000, 'KRW', { 'Chinthaka Aiya': 10000 });
+  add(6, ['Sithaga Aiya', 'Sameera'], 'Gift for Amma', 15000, 'LKR');
+  add(3, fr, 'Dinner - Itaewon', 125000, 'KRW');
+  add(1, ['Udeesha', 'Nimal'], 'Taxi to Incheon', 72000, 'KRW');
+  M = { friends: fr, entries: rows };
+}
+function mockData() {
+  M.entries.forEach((e, i) => e.row = i + 2);
+  return JSON.parse(JSON.stringify({ friends: M.friends, entries: M.entries, currencies: ['KRW', 'LKR'], defaultCurrency: 'KRW', bank: '🏦 Bank: Hana Bank\n💳 Acc: 0000 (demo)' }));
+}
+function mockApi(action, p) {
+  if (!M) mockInit();
+  M.entries.forEach((e, i) => e.row = i + 2);
+  const setPaid = (e, amt) => { const full = amt >= e.each; e.status = full ? 'Paid' : 'Unpaid'; e.paid = full ? e.each : amt; };
+  let msg = '';
+  if (action === 'add') {
+    const amount = evalAmount(p.amount), names = p.names, each = Math.round(amount / (p.includeMe ? names.length + 1 : names.length)), ts = Date.now();
+    names.forEach(n => M.entries.push({ date: '', ts, name: n, note: p.note || 'Expense', total: amount, each, paid: 0, status: 'Unpaid', batch: String(ts), cur: p.cur }));
+    msg = '✅ Save කළා! එක්කෙනෙක්ට ' + money(each, p.cur);
+  } else if (action === 'payAll') {
+    let n = 0; M.entries.forEach(e => { if (nkey(e.name) === nkey(p.name) && isOpen(e)) { setPaid(e, e.each); n++; } }); msg = `✅ entries ${n}ක් Paid කළා`;
+  } else if (action === 'partial') {
+    let left = evalAmount(p.amount), applied = 0;
+    M.entries.forEach(e => { if (left <= 0 || nkey(e.name) !== nkey(p.name) || !isOpen(e) || e.cur !== p.cur) return; const pay = Math.min(left, remaining(e)); setPaid(e, e.paid + pay); left -= pay; applied += pay; });
+    msg = '✅ ' + money(applied, p.cur) + ' ලැබුණා';
+  } else if (action === 'toggle') {
+    const e = M.entries.find(x => x.row === p.row);
+    if (e.status === 'Paid') { e.status = 'Unpaid'; e.paid = 0; msg = '↩️ Unpaid කළා'; } else { setPaid(e, e.each); msg = '✅ Paid කළා'; }
+  } else if (action === 'delete') {
+    const before = M.entries.length; M.entries = M.entries.filter(e => p.batch ? e.batch !== p.batch : e.row !== p.row); msg = `🗑️ rows ${before - M.entries.length}ක් මැකුවා`;
+  } else if (action === 'addFriend') {
+    if (M.friends.some(f => nkey(f) === nkey(p.name))) return { ok: false, error: p.name + ' දැනටමත් list එකේ ඉන්නවා.' };
+    M.friends.push(p.name); msg = '✅ ' + p.name + ' එකතු කළා';
+  } else if (action === 'sendBill') msg = '📨 (Demo) බිල chat එකට යවනවා';
+  return { ok: true, msg, data: mockData() };
+}
+
+// ================= START =================
+if (tg) {
+  tg.ready(); tg.expand();
+  try { tg.BackButton.onClick(back); } catch (e) {}
+  try { if (tg.isVersionAtLeast('6.1')) { tg.setHeaderColor('secondary_bg_color'); tg.setBackgroundColor('secondary_bg_color'); } } catch (e) {}
+  try { if (tg.isVersionAtLeast('7.7')) tg.disableVerticalSwipes(); } catch (e) {}
+}
+if (DEMO) $('#demoNote').innerHTML = '<div class="demo">🧪 Demo mode — මේ sample data. ඇත්ත data බලන්න Telegram bot එකෙන් open කරන්න.</div>';
+const cached = loadCache();
+if (cached) { D = cached; S.loaded = true; }
+renderHome();
+api('data');
+</script>
+</body>
+</html>
